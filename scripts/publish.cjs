@@ -69,11 +69,14 @@ async function publish(root, run = args => execFileSync('gh', args, { encoding: 
   } else if ((existing.assets || []).some(asset => !manifest.files.some(file => file.name === asset.name))) {
     throw new Error('Draft contains unexpected assets; inspect it before retrying.');
   }
-  for (const file of manifest.files) {
+  for (const [index, file] of manifest.files.entries()) {
     // A failed previous upload can be resumed without re-uploading verified files.
     if (existing?.assets?.some(asset => asset.name === file.name && asset.size === file.size && asset.digest === `sha256:${file.sha256}`)) continue;
-    console.log(`Uploading ${file.name}`);
+    // gh prints no progress when its output is captured, so report size and time per file.
+    const started = Date.now();
+    console.log(`Uploading [${index + 1}/${manifest.files.length}] ${file.name} (${(file.size / 1024 ** 2).toFixed(1)} MB)`);
     run(['release', 'upload', tag, path.join(root, 'assets', file.name), '--repo', REPOSITORY, '--clobber']);
+    console.log(`  done in ${Math.round((Date.now() - started) / 1000)}s`);
   }
   // `releases/tags/{tag}` 404s for a draft whose git tag isn't materialized yet
   // (GitHub keeps draft releases with a fresh tag under an "untagged-…" ref until
